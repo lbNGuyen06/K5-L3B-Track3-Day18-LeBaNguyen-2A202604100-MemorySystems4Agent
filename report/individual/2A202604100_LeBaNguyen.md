@@ -105,10 +105,10 @@ Phần còn thiếu: chưa làm bonus (confidence threshold, memory decay, live 
 ## AI, tài liệu tham khảo và khó khăn
 
 - **Công cụ AI**: Claude Code (Claude Sonnet 5.5). Trong phiên làm việc này, AI đã rà soát bài, viết lại phần trích fact và `merge_facts`, sửa cách nhận câu hỏi nơi ở trong hai agent, viết các test trong `test_agents.py`, chạy log và soạn nội dung báo cáo này.
-- Hỗ trợ AI khác (gồm phần CP1–CP4 trước đó): C3
+- Hỗ trợ AI khác (gồm phần CP1–CP4 trước đó): có hỗ trợ ở tiêu chí C3 (compact memory).
 - Nguồn tham khảo: tài liệu trong `docs/` của đề.
 - **Kiểm chứng đã chạy trong phiên có AI**: checker file khóa, autograder, test cá nhân, benchmark hai lần để so kết quả, và thử các câu ngoài dataset.
-- **Cách tôi tự kiểm chứng**: bạn đã đọc, chạy, thử những gì Ai hướng dẫn
+- **Cách tôi tự kiểm chứng**: tôi đã đọc, chạy và thử theo hướng dẫn của AI.
 - **Khó khăn**: trích fact bằng regex phải cân giữa bỏ sót và ghi sai; recall ban đầu thấp vì giá trị rác trong `User.md` (xem mục "Lỗi đã tìm").
 - **Quyết định thiết kế**: ưu tiên bỏ sót hơn ghi sai, vì fact sai tồn tại qua mọi phiên; field đơn thì ghi đè, field danh sách thì hợp nhất.
-- **Phần tôi tự giải thích được**: C1-C4
+- **Phần tôi tự giải thích được**: các tiêu chí C1–C4 (estimator, CRUD hồ sơ và đường dẫn user, compact memory, Baseline và bộ đếm token).
