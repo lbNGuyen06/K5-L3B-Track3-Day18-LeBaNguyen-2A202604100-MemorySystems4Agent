@@ -5,7 +5,7 @@
 - Họ và tên: Le Ba Nguyen
 - MSSV: 2A202604100
 - Link repo: https://github.com/lbNGuyen06/K5-L3B-Track3-Day18-LeBaNguyen-2A202604100-MemorySystems4Agent
-- Commit code đã chạy: `233efd3`
+- Commit code đã chạy: `d4682aa`
 - Môi trường: Windows 11, Python 3.13.3, chạy offline.
 
 Cài đặt và chạy (PowerShell, từ root repo):
@@ -89,7 +89,7 @@ Log: [benchmark.txt](../../lab/results/benchmark.txt).
 
 **Lỗi đã tìm, cách sửa, kiểm lại**
 
-Ở commit `b9fe6a6`, recall chỉ đạt 0.54 (Standard) và 0.50 (Stress): `User.md` lưu nghề là "nghiệp mới", đồ uống là "yêu thích", và câu "giờ mình đang ở Huế chứ không còn ở Đà Nẵng" bị bỏ cả mệnh đề. Nguyên nhân là regex quá rộng và phủ định không được tách mệnh đề. Sửa ở commit `233efd3`: yêu cầu mẫu rõ ràng cho từng field và tách thêm ở "chứ". Kiểm lại bằng test ngoài dataset và benchmark ở trên.
+Ở commit `238e43e`, recall chỉ đạt 0.54 (Standard) và 0.50 (Stress): `User.md` lưu nghề là "nghiệp mới", đồ uống là "yêu thích", và câu "giờ mình đang ở Huế chứ không còn ở Đà Nẵng" bị bỏ cả mệnh đề. Nguyên nhân là regex quá rộng và phủ định không được tách mệnh đề. Sửa ở commit `d4682aa`: yêu cầu mẫu rõ ràng cho từng field và tách thêm ở "chứ". Kiểm lại bằng test ngoài dataset và benchmark ở trên.
 
 ## Bonus và tự đánh giá
 
