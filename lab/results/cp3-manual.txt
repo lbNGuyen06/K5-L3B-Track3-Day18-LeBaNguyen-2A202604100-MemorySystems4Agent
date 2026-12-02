@@ -1,0 +1,37 @@
+=== 1. Tạo instance mới, hỏi ở thread khác ===
+User.md sau khi ghi:
+# User.md
+- Tên: Lan Anh
+- Nơi ở hiện tại: Nha Trang
+
+Trả lời: Theo hồ sơ: tên là Lan Anh; đang ở Nha Trang.
+PASS - hồ sơ còn sau khi tạo instance mới
+PASS - trả lời có tên và nơi ở
+PASS - thread mới của instance mới có prompt > 0
+
+=== 2. Đính chính qua nhiều lượt ===
+PASS - câu hỏi không ghi gì vào User.md
+User.md sau đính chính:
+# User.md
+- Nơi ở hiện tại: Huế
+- Nghề nghiệp hiện tại: backend engineer
+
+PASS - User.md chỉ còn một dòng nơi ở và là Huế
+Trả lời: Theo hồ sơ: đang ở Huế; làm nghề backend engineer.
+PASS - trả lời không còn Đà Nẵng
+PASS - trả lời có Huế và backend engineer
+
+=== 3. Nhiễu không đổi fact thật ===
+User.md sau nhiễu:
+# User.md
+- Nơi ở hiện tại: Huế
+- Nghề nghiệp hiện tại: backend engineer
+
+PASS - nhiễu không đổi nơi ở
+PASS - nhiễu không đổi nghề
+PASS - nhiễu không đổi User.md
+
+=== Phụ: tách user ===
+Trả lời user minh: Theo hồ sơ: đang ở Huế.
+PASS - user minh không thấy tên user khoa
+PASS - user minh không thấy Nha Trang
