@@ -83,21 +83,82 @@ class UserProfileStore:
         return path.stat().st_size if path.exists() else 0
 
 
-# Mệnh đề có các cụm này là phủ định hoặc đính chính: fact cũ bị bỏ, không lấy giá trị mới từ đó.
-_NEGATION = ("không còn", "không sống", "không ở", "không làm", "không phải", "không thích")
-# Mệnh đề có các cụm này là nhiễu (nơi đi họp, câu đùa), không được coi là fact thật.
-_NOISE = ("chỉ là", "câu đùa", "đùa", "đi họp", "nơi đi")
-_CLAUSE_SPLIT = re.compile(r"[,;]|\s+(?:và|nhưng)\s+", re.IGNORECASE)
-_LOCATION_VERB = re.compile(r"\b(?:sống|ở|chuyển)\b", re.IGNORECASE)
-_NAME = re.compile(r"^(?:(?:mình|tôi)\s+)?tên\s+(?:(?:mình|tôi)\s+)?(?:là\s+)?(.+)", re.IGNORECASE)
-_PROFESSION = re.compile(
-    r"\b(?:làm|nghề)\s+(?:nghề\s+|của\s+mình\s+|của\s+tôi\s+)?(?:vẫn\s+)?(?:là\s+)?(?!việc\b)(.+)",
+# Triết lý trích fact: thà bỏ sót còn hơn ghi sai. Field chỉ được lưu khi câu khớp một mẫu rõ ràng.
+
+# Mệnh đề phủ định/đính chính: không lấy giá trị từ đó.
+_NEGATION = re.compile(r"\b(?:không|chưa|chẳng|đừng|hết)\b", re.IGNORECASE)
+# Nhiễu (nơi đi họp, công tác, du lịch).
+_NOISE = re.compile(r"đi họp|nơi đi|công tác|du lịch|bay ra|ghé")
+# Giả định, dự định, mong muốn: chưa phải sự thật.
+_UNCERTAIN = re.compile(r"\b(?:nếu|giả sử|muốn|định|sẽ|ước|cân nhắc|hay là|có lẽ)\b", re.IGNORECASE)
+# Câu nói về người khác.
+_THIRD_PARTY = re.compile(
+    r"\b(?:bạn (?:mình|tôi|thân|gái|trai)|đồng nghiệp (?:mình|tôi)|(?:anh|chị|em|bố|mẹ|sếp|vợ|chồng) (?:mình|tôi))\b",
+    re.IGNORECASE,
+)
+_CLAUSE_SPLIT = re.compile(r"[,;:]|\s+(?:và|nhưng|chứ|còn(?= mình| tôi)|mà)\s+", re.IGNORECASE)
+
+# Chủ ngữ ngôi thứ nhất (hoặc lược chủ ngữ) đứng trước động từ.
+_SUBJECT = r"^(?:(?:à|giờ|hiện|hiện tại|bây giờ|từ tuần này|dạo này|thực ra)\s+)*(?:(?:mình|tôi)\s+)?(?:(?:đang|vẫn|hiện|giờ|cũng|còn|thường|hay)\s+)*"
+
+_NAME = re.compile(
+    r"(?:^|\b(?:chào bạn|xin chào)\s+)(?:(?:mình|tôi)\s+tên(?:\s+là)?|tên\s+(?:của\s+)?(?:mình|tôi)(?:\s+là)?|tên(?:\s+là)?)\s+(.+)",
     re.IGNORECASE,
 )
 
+# Địa danh chỉ được nhận khi đứng ngay sau cụm chỉ nơi ở.
+_LOCATION_PREFIX = re.compile(
+    r"(?:\b(?:sống|ở)(?:\s+tại)?|\bchuyển\s+(?:đến|tới|về|vào|ra|sang)(?:\s+sống\s+ở)?"
+    r"|\bnơi ở(?:\s+hiện tại)?(?:\s+(?:là|đã cập nhật từ .+ sang))?)\s+(?:thành phố\s+)?$",
+    re.IGNORECASE,
+)
+
+# Nghề nghiệp: phải chứa một danh từ chỉ vai trò. Danh sách này là giới hạn của heuristic.
+_ROLE_EN = r"(?:engineer|developer|manager|designer|analyst|scientist|researcher|architect|consultant|tester|intern)"
+_ROLE_VI = r"(?:kỹ sư|lập trình viên|giáo viên|giảng viên|bác sĩ|y tá|sinh viên|kế toán|luật sư|nhà báo|kiến trúc sư)"
+_ROLE_STOP = r"(?:cho|ở|tại|và|nữa|nhé|rồi|của|từ|để|chứ|nhưng|trong|với)"
+_ROLE = rf"((?:[A-Za-z][\w-]*\s+){{0,2}}{_ROLE_EN}\b|{_ROLE_VI}(?:\s+(?!{_ROLE_STOP}\b)\w+){{0,3}})"
+_PROFESSION = re.compile(
+    rf"(?:\blàm(?:\s+nghề)?|\bnghề(?:\s+nghiệp)?(?:\s+(?:hiện tại|của mình|của tôi|thì|vẫn))*\s+là"
+    rf"|\bchuyển\s+sang(?:\s+làm)?|\b(?:mình|tôi)\s+(?:(?:đang|vẫn|hiện|giờ)\s+)*là)\s+(?:một\s+)?{_ROLE}",
+    re.IGNORECASE,
+)
+
+_VALUE_TAIL = re.compile(r"\s+(?:như cũ|nhé|nha|nữa|lắm|nhất|mỗi ngày)\b.*$", re.IGNORECASE)
+_FAVORITE = r"(?:\s+(?:yêu thích|ưa thích))?(?:\s+của\s+(?:mình|tôi))?\s+là\s+(.+)"
+_DRINK = (
+    re.compile(rf"\b(?:đồ|thức) uống{_FAVORITE}", re.IGNORECASE),
+    re.compile(_SUBJECT + r"(?:(?<=vẫn )|(?<=thường )|(?<=hay )|thích\s+)uống\s+(.+)", re.IGNORECASE),
+)
+_FOOD = (
+    re.compile(rf"\bmón(?:\s+ăn)?(?:\s+ruột)?{_FAVORITE}", re.IGNORECASE),
+    re.compile(_SUBJECT + r"thích\s+ăn\s+(.+)", re.IGNORECASE),
+)
+_PET = (re.compile(_SUBJECT + r"nuôi\s+(?:(?:một|con|bé|chú)\s+)*(.+)", re.IGNORECASE),)
+
+# Mối quan tâm kỹ thuật: chỉ giữ các mục có từ khoá kỹ thuật ("mình thích bạn" không được lưu).
+_INTEREST = re.compile(r"\b(?:mình|tôi)\s+(?:(?:vẫn|còn|cũng|đang|rất)\s+)*(?:thích|quan tâm(?:\s+nhiều)?\s+(?:đến|tới))\s+(.+)", re.IGNORECASE)
+_TECH = re.compile(
+    r"\b(?:python|java|rust|golang|sql|ai|ml|mlops|devops|llm|rag|agent|data|dữ liệu|cloud|kubernetes|docker|memory|benchmark|backend|frontend)\b",
+    re.IGNORECASE,
+)
+
+# Style trả lời: chuẩn hoá thành các thuộc tính để gộp được qua nhiều lượt.
+_STYLE_TOPIC = re.compile(r"\b(?:trả lời|style|bullet)\b", re.IGNORECASE)
+_STYLE_CUE = re.compile(r"\b(?:muốn|thích|ưu tiên|hãy|nên|giữ)\b", re.IGNORECASE)
+_STYLE_ATTRIBUTES = (
+    (re.compile(r"\b(?:ngắn|gọn)\b"), "ngắn gọn"),
+    (re.compile(r"\b(?:chi tiết|dài hơn)\b"), "chi tiết"),
+    (re.compile(r"\bcấu trúc\b"), "có cấu trúc"),
+    (re.compile(r"\bví dụ thực\b"), "có ví dụ thực tế"),
+    (re.compile(r"trade-off"), "nêu trade-off"),
+)
+_BULLET = re.compile(r"(?:\b(\d+)\s+)?\bbullet\b")
+_LIST_FIELDS = ("interests", "response_style")
+
 
 def _clean(value: str) -> str:
-    return value.strip(" .!?,;:")
+    return _VALUE_TAIL.sub("", value).strip(" .!?,;:")
 
 
 # Câu yêu cầu nhắc lại thông tin, dù không có dấu hỏi: không được trích thành fact mới.
@@ -111,85 +172,112 @@ def is_question_text(text: str) -> bool:
     return "?" in text or any(cue in lowered for cue in _REQUEST_CUES)
 
 
-_STYLE_CUE = re.compile(r"\b(?:trả lời|style)\b", re.IGNORECASE)
-_PREFERENCE_CUE = ("muốn", "thích", "ưu tiên", "hãy", "nên", "nhớ")
-_DRINK = re.compile(r"\b(?:đồ uống|uống)\s+(?:yêu thích\s+|ưa thích\s+)?(?:là\s+)?(.+?)(?:\s+như cũ.*)?$", re.IGNORECASE)
-_FOOD = re.compile(r"\b(?:món ăn|ăn)\s+(?:yêu thích\s+|ưa thích\s+)?(?:là\s+)?(.+)", re.IGNORECASE)
-_PET = re.compile(r"\bnuôi\s+(?:(?:một|con|bé)\s+)*(.+)", re.IGNORECASE)
-_INTEREST = re.compile(r"\bquan tâm\b.*?\b(?:là|đến)\s+(.+)", re.IGNORECASE)
-_LIKE = re.compile(r"\bthích\s+(.+)", re.IGNORECASE)
-# "thích" đi với cách diễn đạt, không phải chủ đề kỹ thuật: bỏ qua.
-_LIKE_EXCLUDE = ("cách", "kiểu", "trả lời", "giải thích", "style", "bullet")
+def merge_facts(old: dict[str, str], new: dict[str, str]) -> dict[str, str]:
+    """Gộp fact mới vào fact cũ: field đơn thì ghi đè, field danh sách thì hợp nhất."""
+
+    merged = dict(old)
+    for key, value in new.items():
+        if key not in _LIST_FIELDS or key not in merged:
+            merged[key] = value
+            continue
+        items = [item for item in merged[key].split(", ") if item]
+        for item in value.split(", "):
+            # Giá trị mới thay cho giá trị đối lập hoặc cùng loại.
+            if item == "ngắn gọn":
+                items = [i for i in items if i != "chi tiết"]
+            elif item == "chi tiết":
+                items = [i for i in items if i != "ngắn gọn"]
+            elif item.endswith("bullet"):
+                if item == "bullet" and any(i.endswith("bullet") for i in items):
+                    continue
+                items = [i for i in items if not i.endswith("bullet")]
+            if item.casefold() not in (i.casefold() for i in items):
+                items.append(item)
+        merged[key] = ", ".join(items[-8:])
+    return merged
 
 
-def _add_preferences(clause: str, facts: dict[str, str]) -> None:
-    """Lấy sở thích ổn định (style, đồ uống, món ăn, thú cưng, mối quan tâm) từ một mệnh đề khẳng định."""
+def _style_facts(sentence: str) -> dict[str, str]:
+    if not (_STYLE_TOPIC.search(sentence) and _STYLE_CUE.search(sentence)):
+        return {}
+    items: list[str] = []
+    for clause in _CLAUSE_SPLIT.split(sentence.casefold()):
+        if _NEGATION.search(clause):
+            continue
+        bullet = _BULLET.search(clause)
+        if bullet:
+            items.append(f"{bullet.group(1)} bullet" if bullet.group(1) else "bullet")
+        items.extend(label for pattern, label in _STYLE_ATTRIBUTES if pattern.search(clause))
+    return {"response_style": ", ".join(dict.fromkeys(items))} if items else {}
 
-    lowered = clause.casefold()
-    if _STYLE_CUE.search(clause) and any(cue in lowered for cue in _PREFERENCE_CUE):
-        facts["response_style"] = _clean(clause)
-        return
-    for key, pattern in (("favorite_drink", _DRINK), ("favorite_food", _FOOD), ("pet", _PET)):
-        match = pattern.search(clause)
-        if match:
-            facts[key] = _clean(match.group(1))
-            return
-    interest = None
-    match = _INTEREST.search(clause)
-    if match:
-        interest = match.group(1)
-    else:
-        like = _LIKE.search(clause)
-        if like and not any(word in lowered for word in _LIKE_EXCLUDE):
-            interest = like.group(1)
-    if interest:
-        value = _clean(interest)
-        previous = facts.get("interests")
-        # Nhiều mối quan tâm trong cùng message được gộp lại, không ghi đè nhau.
-        facts["interests"] = f"{previous}, {value}" if previous and value not in previous else (previous or value)
+
+def _interest_facts(sentence: str) -> dict[str, str]:
+    match = _INTEREST.search(sentence)
+    if not match or _NEGATION.search(sentence[: match.start(1)]):
+        return {}
+    items = [_clean(item) for item in re.split(r",|\s+và\s+", match.group(1))]
+    # Mục dài thường là cả một mệnh đề chứ không phải tên chủ đề.
+    items = [item for item in items if _TECH.search(item) and len(item.split()) <= 4]
+    return {"interests": ", ".join(dict.fromkeys(items))} if items else {}
+
+
+def _clause_facts(clause: str) -> dict[str, str]:
+    """Lấy các field đơn (tên, nơi ở, nghề, đồ uống, món ăn, thú cưng) từ một mệnh đề khẳng định."""
+
+    facts: dict[str, str] = {}
+    name = _NAME.search(clause)
+    if name:
+        words: list[str] = []
+        for word in name.group(1).split()[:5]:
+            if not word[0].isupper():
+                break
+            words.append(word)
+        if words:
+            facts["name"] = _clean(" ".join(words))
+    for location, start in find_known_locations(clause):
+        if _LOCATION_PREFIX.search(clause[:start]):
+            facts["location"] = location
+    profession = _PROFESSION.search(clause)
+    if profession:
+        facts["profession"] = _clean(profession.group(1))
+    for key, patterns in (("favorite_drink", _DRINK), ("favorite_food", _FOOD), ("pet", _PET)):
+        for pattern in patterns:
+            match = pattern.search(clause)
+            if match and _clean(match.group(1)):
+                facts[key] = _clean(match.group(1))
+                break
+    return facts
 
 
 def extract_profile_updates(message: str) -> dict[str, str]:
-    """TODO CP1: convert raw user text into stable profile facts.
+    """Trích fact ổn định từ message của người dùng (field: xem `PROFILE_FIELDS`).
 
-    Field cần nhớ: xem `PROFILE_FIELDS` ở đầu file.
-
-    Không cần viết regex cho mọi cách nói. Hai hướng đều hợp lệ:
-    - đơn giản: giữ các câu khẳng định ổn định (bỏ câu hỏi) làm "ghi chú", recall bằng từ khoá
-    - có cấu trúc (bonus): tách thành field theo `PROFILE_FIELDS`
-
-    Có thể dùng helper cho sẵn trong `vi_text.py`: `normalize_text()`, `split_sentences()`,
-    `find_known_locations()`.
-
-    Pseudocode:
-    1. Tách câu, bỏ câu hỏi.
-    2. Lấy fact từ câu khẳng định; cẩn thận với đính chính ("không còn...", "giờ chuyển sang...")
-       và nhiễu ("chỉ là câu đùa", "chỉ là nơi đi họp").
-    3. Return only the facts that are confidently present in the message.
+    Bỏ qua câu hỏi, câu giả định/dự định, câu đùa, nơi đi họp và chuyện của người khác.
+    Fact xuất hiện sau trong cùng message đính chính fact trước.
     """
 
     facts: dict[str, str] = {}
-    for sentence in split_sentences(normalize_text(message)):
+    # Không normalize trước khi tách câu, để giữ ranh giới xuống dòng.
+    for sentence in split_sentences(message):
+        sentence = normalize_text(sentence)
         if is_question_text(sentence):
             continue
-        for clause in _CLAUSE_SPLIT.split(sentence):
-            clause = clause.strip()
-            lowered = clause.casefold()
-            if not clause or any(word in lowered for word in _NOISE):
+        facts = merge_facts(facts, _style_facts(sentence))
+        if _THIRD_PARTY.search(sentence):
+            continue
+        clauses = [clause.strip(" .!") for clause in _CLAUSE_SPLIT.split(sentence)]
+        # Câu đùa: bỏ mọi mệnh đề từ đầu câu đến hết mệnh đề cuối cùng có chữ "đùa".
+        joke_end = max((i for i, c in enumerate(clauses) if "đùa" in c.casefold()), default=-1)
+        if re.search(r"\bnếu\b", sentence, re.IGNORECASE):
+            continue
+        if joke_end < 0:
+            facts = merge_facts(facts, _interest_facts(sentence))
+        for clause in clauses[joke_end + 1 :]:
+            if not clause or _NOISE.search(clause.casefold()):
                 continue
-            if any(word in lowered for word in _NEGATION):
+            if _NEGATION.search(clause) or _UNCERTAIN.search(clause):
                 continue
-            name = _NAME.search(clause)
-            if name:
-                facts["name"] = _clean(name.group(1))
-            profession = _PROFESSION.search(clause)
-            if profession:
-                facts["profession"] = _clean(profession.group(1))
-            locations = find_known_locations(clause)
-            if locations and _LOCATION_VERB.search(clause):
-                # Trong cùng một message, mệnh đề sau đính chính mệnh đề trước.
-                facts["location"] = locations[-1][0]
-            _add_preferences(clause, facts)
+            facts = merge_facts(facts, _clause_facts(clause))
     return facts
 
 

@@ -11,6 +11,7 @@ from memory_store import (
     estimate_tokens,
     extract_profile_updates,
     is_question_text,
+    merge_facts,
 )
 from model_provider import build_chat_model
 
@@ -18,7 +19,7 @@ from model_provider import build_chat_model
 # Các field có thể được hỏi, cùng cụm từ nhận biết câu hỏi và nhãn dùng trong câu trả lời.
 _QUESTION_CUES = {
     "name": ("tên",),
-    "location": ("ở đâu", "sống", "nơi"),
+    "location": ("ở đâu", "còn ở", "đang ở", "sống", "nơi"),
     "profession": ("nghề", "làm gì", "làm nghề"),
     "response_style": ("style", "trả lời"),
     "favorite_drink": ("đồ uống", "uống"),
@@ -137,7 +138,9 @@ class AdvancedAgent:
         facts = extract_profile_updates(message)
         if facts:
             current = self.profile_store.read_text(user_id)
-            self.profile_store.write_text(user_id, _upsert_profile_lines(current, facts))
+            merged = merge_facts(_read_profile_facts(current), facts)
+            updates = {key: merged[key] for key in facts}
+            self.profile_store.write_text(user_id, _upsert_profile_lines(current, updates))
         return facts
 
     def _reply_offline(self, user_id: str, thread_id: str, message: str) -> dict[str, Any]:

@@ -4,13 +4,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from config import LabConfig, load_config
-from memory_store import estimate_tokens, extract_profile_updates, is_question_text
+from memory_store import estimate_tokens, extract_profile_updates, is_question_text, merge_facts
 from model_provider import build_chat_model
 
 # Các trường có thể được hỏi trong thread, cùng cụm từ nhận biết câu hỏi về trường đó.
 _QUESTION_FIELDS = {
     "name": ("tên",),
-    "location": ("ở đâu", "sống", "nơi"),
+    "location": ("ở đâu", "còn ở", "đang ở", "sống", "nơi"),
     "profession": ("nghề", "làm gì", "làm nghề"),
     "response_style": ("style", "trả lời"),
     "favorite_drink": ("đồ uống", "uống"),
@@ -116,7 +116,7 @@ class BaselineAgent:
         facts: dict[str, str] = {}
         for item in history:
             if item["role"] == "user":
-                facts.update(extract_profile_updates(item["content"]))
+                facts = merge_facts(facts, extract_profile_updates(item["content"]))
         lowered = message.casefold()
         asked = [field for field, cues in _QUESTION_FIELDS.items() if any(cue in lowered for cue in cues)]
         if not asked:
